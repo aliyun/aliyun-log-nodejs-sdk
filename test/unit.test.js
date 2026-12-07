@@ -28,10 +28,10 @@ describe('Unit test', function () {
     }, {
       date: 'Mon, 09 Nov 2015 06:11:16 GMT',
       'x-log-apiversion': '0.6.0',
-      'x-log-signaturemethod': 'hmac-sha1'
+      'x-log-signaturemethod': 'hmac-sha256'
     }, await client._getCredentials());
     assert.strictEqual(sign,
-      'LOG bq2sjzesjmo86kq35behupbq:jEYOTCJs2e88o+y5F4/S5IsnBJQ=');
+      'LOG bq2sjzesjmo86kq35behupbq:PcbSNtRUtZbXxfeUK21ArSFl+f5NobFv5D/88uboesM=');
   });
 
   it('client#_sign should sign POST requests correctly', async function () {
@@ -44,7 +44,7 @@ describe('Unit test', function () {
     const sign = client._sign('POST', '/logstores/test-logstore', {}, {
       date: 'Mon, 09 Nov 2015 06:03:03 GMT',
       'x-log-apiversion': '0.6.0',
-      'x-log-signaturemethod': 'hmac-sha1',
+      'x-log-signaturemethod': 'hmac-sha256',
       'content-md5': '1DD45FA4A70A9300CC9FE7305AF2C494',
       'content-length': '52',
       'content-type': 'application/x-protobuf',
@@ -52,7 +52,7 @@ describe('Unit test', function () {
       'x-log-compresstype': 'lz4'
     }, await client._getCredentials());
     assert.strictEqual(sign,
-      'LOG bq2sjzesjmo86kq35behupbq:XWLGYHGg2F2hcfxWxMLiNkGki6g=');
+      'LOG bq2sjzesjmo86kq35behupbq:T0KTiFctle2ICgCMsEHss1IiohJ0FyveeqZ/yqoKGxI=');
   });
 
   it('client#_sign should sign POST requests correctly with STS token', async function () {
@@ -67,7 +67,7 @@ describe('Unit test', function () {
     const sign = client._sign('POST', '/logstores/test-logstore', {}, {
       date: 'Mon, 09 Nov 2015 06:03:03 GMT',
       'x-log-apiversion': '0.6.0',
-      'x-log-signaturemethod': 'hmac-sha1',
+      'x-log-signaturemethod': 'hmac-sha256',
       'content-md5': '1DD45FA4A70A9300CC9FE7305AF2C494',
       'content-length': '52',
       'content-type': 'application/x-protobuf',
@@ -76,7 +76,7 @@ describe('Unit test', function () {
       'x-acs-security-token': credentials.securityToken,
     }, await client._getCredentials());
     assert.strictEqual(sign,
-      'LOG STS.NSNYgJ2KUoYaEuDrNazRLg2a6:G3R03b6PwVI+zUaLtqezsBDL/j8=');
+      'LOG STS.NSNYgJ2KUoYaEuDrNazRLg2a6:fVCnkkagly1AaaSyQW55YbLFpriX9Y99kpItEkdqGA0=');
   });
 
   it('client with credentialsProvider, getCredentials is not function', async function () {
@@ -144,7 +144,7 @@ describe('Unit test', function () {
     const sign = client._sign('POST', '/logstores/test-logstore', {}, {
       date: 'Mon, 09 Nov 2015 06:03:03 GMT',
       'x-log-apiversion': '0.6.0',
-      'x-log-signaturemethod': 'hmac-sha1',
+      'x-log-signaturemethod': 'hmac-sha256',
       'content-md5': '1DD45FA4A70A9300CC9FE7305AF2C494',
       'content-length': '52',
       'content-type': 'application/x-protobuf',
@@ -153,6 +153,35 @@ describe('Unit test', function () {
       'x-acs-security-token': credentials.securityToken,
     }, await client._getCredentials());
     assert.strictEqual(sign,
-      'LOG STS.NSNYgJ2KUoYaEuDrNazRLg2a6:G3R03b6PwVI+zUaLtqezsBDL/j8=');
+      'LOG STS.NSNYgJ2KUoYaEuDrNazRLg2a6:fVCnkkagly1AaaSyQW55YbLFpriX9Y99kpItEkdqGA0=');
+  });
+
+  it('client#_request should send x-log-signaturemethod hmac-sha256 and valid LOG signature', async function () {
+    const httpx = require('httpx');
+    const origRequest = httpx.request;
+    const origRead = httpx.read;
+    let capturedOptions = null;
+    httpx.request = async function (url, opts) {
+      capturedOptions = opts;
+      return { headers: { 'content-type': 'application/json' } };
+    };
+    httpx.read = async function () {
+      return JSON.stringify({ logstores: [] });
+    };
+    try {
+      const client = new Client({
+        accessKeyId: 'bq2sjzesjmo86kq35behupbq',
+        accessKeySecret: '4fdO2fTDDnZPU/L7CHNdemB2Nsk=',
+        region: 'cn-hangzhou'
+      });
+      await client._request('GET', 'proj', '/logstores', {}, null, {
+        date: 'Mon, 09 Nov 2015 06:11:16 GMT'
+      });
+      assert.strictEqual(capturedOptions.headers['x-log-signaturemethod'], 'hmac-sha256');
+      assert.ok(capturedOptions.headers['authorization'].startsWith('LOG bq2sjzesjmo86kq35behupbq:'));
+    } finally {
+      httpx.request = origRequest;
+      httpx.read = origRead;
+    }
   });
 });
